@@ -97,10 +97,25 @@ const RE_BLOCK_COMMENT_START = /^\/\*/
 const RE_BLOCK_COMMENT_CONTENT = /^.+?(?=\*\/)/
 const RE_BLOCK_COMMENT_END = /^\*\//
 const RE_ANYTHING_UNTIL_END = /^.+/s
+const RE_SCRIPTS_PROPERTY_NAME = /^"scripts"/
+
+/**
+ * String values of the top-level `scripts` object (e.g. in package.json)
+ * are shell commands and get highlighted as shellscript.
+ */
+const SCRIPTS_EMBEDDED_LANGUAGE = 'shellscript'
 
 export const initialLineState = {
   state: State.TopLevelContent,
   stack: [],
+  /**
+   * Stack depth of the top-level `scripts` object, 0 when outside of it.
+   */
+  scriptsDepth: 0,
+  /**
+   * Whether the current property is the `scripts` property of the top-level object.
+   */
+  isScriptsProperty: false,
 }
 
 export const hasArrayReturn = true
@@ -116,8 +131,13 @@ export const tokenizeLine = (line, lineState) => {
   let state = lineState.state
   let __r = 0
   const tokens = []
-  const stack = lineState.stack
-  state
+  const stack = [...lineState.stack]
+  let scriptsDepth = lineState.scriptsDepth || 0
+  let isScriptsProperty = lineState.isScriptsProperty || false
+  let isInsideScriptValue = false
+  let embeddedLanguage = ''
+  let embeddedLanguageStart = 0
+  let embeddedLanguageEnd = 0
   while (index < line.length) {
     if (__r++ > 100_000_000_000) {
       throw new Error('endless loop')
@@ -177,6 +197,8 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.Punctuation
           state = State.InsidePropertyNameString
+          isScriptsProperty =
+            stack.length === 1 && RE_SCRIPTS_PROPERTY_NAME.test(part)
           stack.push(State.AfterPropertyName)
         } else if ((next = part.match(RE_CURLY_CLOSE))) {
           token = TokenType.Punctuation
@@ -224,6 +246,10 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.Punctuation
           state = stack.pop() || State.TopLevelContent
+          if (isInsideScriptValue) {
+            isInsideScriptValue = false
+            embeddedLanguageEnd = index
+          }
         } else if ((next = part.match(RE_STRING_ESCAPE))) {
           token = TokenType.String
           state = State.InsideString
@@ -243,6 +269,7 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_ANYTHING))) {
           token = TokenType.Text
           state = State.AfterCurlyOpen
+          isScriptsProperty = false
         } else {
           throw new Error('no')
         }
@@ -254,6 +281,16 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.Punctuation
           state = State.InsideString
+          if (
+            scriptsDepth !== 0 &&
+            stack.length === scriptsDepth &&
+            !embeddedLanguage
+          ) {
+            isInsideScriptValue = true
+            embeddedLanguage = SCRIPTS_EMBEDDED_LANGUAGE
+            embeddedLanguageStart = index + next[0].length
+            embeddedLanguageEnd = line.length
+          }
           stack.push(State.AfterPropertyValue)
         } else if ((next = part.match(RE_LANGUAGE_CONSTANT))) {
           token = TokenType.LanguageConstant
@@ -268,6 +305,9 @@ export const tokenizeLine = (line, lineState) => {
           token = TokenType.Punctuation
           state = State.AfterCurlyOpen
           stack.push(State.AfterPropertyValue)
+          if (isScriptsProperty) {
+            scriptsDepth = stack.length
+          }
         } else if ((next = part.match(RE_SQUARE_OPEN))) {
           token = TokenType.Punctuation
           state = State.TopLevelContent
@@ -278,6 +318,9 @@ export const tokenizeLine = (line, lineState) => {
         } else {
           line.slice(0, index) //?
           throw new Error('no')
+        }
+        if (state !== State.AfterPropertyNameAfterColon) {
+          isScriptsProperty = false
         }
         break
       case State.AfterPropertyValue:
@@ -342,6 +385,9 @@ export const tokenizeLine = (line, lineState) => {
     const currentTokenLength = currentTokenText.length
     index += currentTokenLength
     tokens.push(token, currentTokenLength)
+    if (scriptsDepth !== 0 && stack.length < scriptsDepth) {
+      scriptsDepth = 0
+    }
   }
   if (state === State.InsideLineComment) {
     state = State.TopLevelContent
@@ -353,5 +399,10 @@ export const tokenizeLine = (line, lineState) => {
     state,
     stack,
     tokens,
+    scriptsDepth,
+    isScriptsProperty,
+    embeddedLanguage,
+    embeddedLanguageStart,
+    embeddedLanguageEnd,
   }
 }
