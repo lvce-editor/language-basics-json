@@ -1,0 +1,11 @@
+{
+  "name": "example",
+  "scripts": {
+    "build": "node packages/build/src/build.ts",
+    "lint": "eslint . && prettier --check . && knip --no-config-hints",
+    "test": "node --test \"src/**/*.test.js\""
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
