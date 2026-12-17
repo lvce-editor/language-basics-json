@@ -88,8 +88,7 @@ const RE_SQUARE_OPEN = /^\[/
 const RE_SQUARE_CLOSE = /^\]/
 const RE_LINE_COMMENT = /^\/\/.*/
 const RE_ANYTHING = /^.+/s
-const RE_NUMERIC =
-  /^((0(x|X)[0-9a-fA-F]*)|(\-?([0-9]+\.?[0-9]*)|(\.[0-9]+))((e|E)(\+|-)?[0-9]+)?)\b/
+const RE_NUMERIC = /^((0(x|X)[0-9a-fA-F]*)|(\-?([0-9]+\.?[0-9]*)|(\.[0-9]+))((e|E)(\+|-)?[0-9]+)?)\b/
 const RE_TEXT = /^[^\s\{\}\[\]]+/
 const RE_STRING_ESCAPE = /^\\.?/
 const RE_WORD = /^\w+/
@@ -197,8 +196,7 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.Punctuation
           state = State.InsidePropertyNameString
-          isScriptsProperty =
-            stack.length === 1 && RE_SCRIPTS_PROPERTY_NAME.test(part)
+          isScriptsProperty = stack.length === 1 && RE_SCRIPTS_PROPERTY_NAME.test(part)
           stack.push(State.AfterPropertyName)
         } else if ((next = part.match(RE_CURLY_CLOSE))) {
           token = TokenType.Punctuation
@@ -281,11 +279,7 @@ export const tokenizeLine = (line, lineState) => {
         } else if ((next = part.match(RE_DOUBLE_QUOTE))) {
           token = TokenType.Punctuation
           state = State.InsideString
-          if (
-            scriptsDepth !== 0 &&
-            stack.length === scriptsDepth &&
-            !embeddedLanguage
-          ) {
+          if (scriptsDepth !== 0 && stack.length === scriptsDepth && !embeddedLanguage) {
             isInsideScriptValue = true
             embeddedLanguage = SCRIPTS_EMBEDDED_LANGUAGE
             embeddedLanguageStart = index + next[0].length
