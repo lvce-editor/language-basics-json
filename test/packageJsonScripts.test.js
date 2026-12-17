@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  initialLineState,
-  TokenMap,
-  tokenizeLine,
-} from '../src/tokenizeJson.js'
+import { initialLineState, TokenMap, tokenizeLine } from '../src/tokenizeJson.js'
 
 const tokenize = (source) => {
   let state = structuredClone(initialLineState)
@@ -16,21 +12,16 @@ const tokenize = (source) => {
       offset += state.tokens[index + 1]
     }
     assert.equal(offset, line.length)
-    const { embeddedLanguage, embeddedLanguageStart, embeddedLanguageEnd } =
-      state
+    const { embeddedLanguage, embeddedLanguageStart, embeddedLanguageEnd } = state
     return {
       embeddedLanguage,
-      embedded: embeddedLanguage
-        ? line.slice(embeddedLanguageStart, embeddedLanguageEnd)
-        : '',
+      embedded: embeddedLanguage ? line.slice(embeddedLanguageStart, embeddedLanguageEnd) : '',
     }
   })
 }
 
 const getEmbedded = (source) => {
-  return tokenize(source).map((line) =>
-    line.embeddedLanguage ? `${line.embeddedLanguage}:${line.embedded}` : '',
-  )
+  return tokenize(source).map((line) => (line.embeddedLanguage ? `${line.embeddedLanguage}:${line.embedded}` : ''))
 }
 
 test('embeds shellscript in top-level scripts values', () => {
@@ -97,17 +88,7 @@ test('does not embed nested values inside scripts', () => {
     "after": "node after.js"
   }
 }`
-  assert.deepEqual(getEmbedded(source), [
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    'shellscript:node after.js',
-    '',
-    '',
-  ])
+  assert.deepEqual(getEmbedded(source), ['', '', '', '', '', '', 'shellscript:node after.js', '', ''])
 })
 
 test('handles scripts object starting on another line', () => {
@@ -118,15 +99,7 @@ test('handles scripts object starting on another line', () => {
     "build": "node build.js"
   }
 }`
-  assert.deepEqual(getEmbedded(source), [
-    '',
-    '',
-    '',
-    '',
-    'shellscript:node build.js',
-    '',
-    '',
-  ])
+  assert.deepEqual(getEmbedded(source), ['', '', '', '', 'shellscript:node build.js', '', ''])
 })
 
 test('keeps escaped quotes inside the embedded range', () => {
@@ -135,13 +108,7 @@ test('keeps escaped quotes inside the embedded range', () => {
     "echo": "echo \\"hello world\\" && node build.js"
   }
 }`
-  assert.deepEqual(getEmbedded(source), [
-    '',
-    '',
-    'shellscript:echo \\"hello world\\" && node build.js',
-    '',
-    '',
-  ])
+  assert.deepEqual(getEmbedded(source), ['', '', 'shellscript:echo \\"hello world\\" && node build.js', '', ''])
 })
 
 test('embeds only the first script value on a single line', () => {
